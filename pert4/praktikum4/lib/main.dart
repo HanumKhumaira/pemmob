@@ -1,41 +1,101 @@
-import 'package:flutter/material.dart';
-
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Praktikum 4',
+      theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
+      home: const PenggunaPage(),
+    );
+  }
+}
+
+// ===== Bagian A: Future dan FutureBuilder (tanpa internet) =====
+Future<String> ambilSalam() async {
+  await Future.delayed(const Duration(seconds: 2));
+  return 'Halo dari masa depan!';
+}
+
+class SalamPage extends StatefulWidget {
+  const SalamPage({super.key});
+
+  @override
+  State<SalamPage> createState() => _SalamPageState();
+}
+
+class _SalamPageState extends State<SalamPage> {
+  late Future<String> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = ambilSalam();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Demo Future')),
+      body: Center(
+        child: FutureBuilder<String>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const CircularProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              return Text('Error: ${snapshot.error}');
+            }
+            return Text(snapshot.data!, style: const TextStyle(fontSize: 24));
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ===== Bagian C: Model dan fungsi pengambil data =====
 class Pengguna {
   final int id;
   final String name;
+  final String username; // Latihan 1
   final String email;
   final String phone;
   final String website;
-  final String username;
-  final String city;
+  final String kota; // Latihan 1 (data bersarang)
 
   const Pengguna({
     required this.id,
     required this.name,
+    required this.username,
     required this.email,
     required this.phone,
     required this.website,
-    required this.username,
-    required this.city,
+    required this.kota,
   });
 
   factory Pengguna.fromJson(Map<String, dynamic> json) {
     return Pengguna(
       id: json['id'] as int,
       name: json['name'] as String,
+      username: json['username'] as String,
       email: json['email'] as String,
       phone: json['phone'] as String,
       website: json['website'] as String,
-      username: json['username'] as String,
-      city: json['address']['city'] as String,
+      kota: json['address']['city'] as String,
     );
   }
 }
 
+// Bagian F: ganti '/users' menjadi '/userz' untuk mencoba galat 404
 Future<List<Pengguna>> ambilPengguna() async {
   final uri = Uri.parse('https://jsonplaceholder.typicode.com/users');
   final response = await http.get(uri).timeout(const Duration(seconds: 10));
@@ -45,12 +105,10 @@ Future<List<Pengguna>> ambilPengguna() async {
   }
 
   final List<dynamic> data = jsonDecode(response.body);
-
-  return data
-      .map((e) => Pengguna.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return data.map((e) => Pengguna.fromJson(e as Map<String, dynamic>)).toList();
 }
 
+// ===== Bagian D: Menampilkan data dengan FutureBuilder =====
 class PenggunaPage extends StatefulWidget {
   const PenggunaPage({super.key});
 
@@ -73,36 +131,46 @@ class _PenggunaPageState extends State<PenggunaPage> {
     });
   }
 
+  // Latihan 2: dipakai RefreshIndicator (galat tetap ditampilkan oleh FutureBuilder)
+  Future<void> _tarikMuatUlang() async {
+    _muatUlang();
+    try {
+      await _future;
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        // Latihan 4: jumlah pengguna tampil setelah data berhasil dimuat
         title: FutureBuilder<List<Pengguna>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.hasData) {
               return Text('Daftar Pengguna (${snapshot.data!.length})');
             }
-
             return const Text('Daftar Pengguna');
           },
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _muatUlang,
+            icon: const Icon(Icons.hourglass_bottom),
+            tooltip: 'Demo Future (Bagian A)',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SalamPage()),
+            ),
           ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _muatUlang),
         ],
       ),
       body: FutureBuilder<List<Pengguna>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
-
           if (snapshot.hasError) {
             return Center(
               child: Padding(
@@ -132,30 +200,18 @@ class _PenggunaPageState extends State<PenggunaPage> {
           }
 
           final data = snapshot.data!;
-
+          // Latihan 3: teks bila daftar kosong
           if (data.isEmpty) {
-            return const Center(
-              child: Text('Tidak ada data'),
-            );
+            return const Center(child: Text('Tidak ada data'));
           }
-
           return RefreshIndicator(
-            onRefresh: () async {
-              setState(() {
-                _future = ambilPengguna();
-              });
-
-              await _future;
-            },
+            onRefresh: _tarikMuatUlang,
             child: ListView.builder(
               itemCount: data.length,
               itemBuilder: (context, i) {
                 final p = data[i];
-
                 return ListTile(
-                  leading: CircleAvatar(
-                    child: Text(p.name[0]),
-                  ),
+                  leading: CircleAvatar(child: Text(p.name[0])),
                   title: Text(p.name),
                   subtitle: Text(p.email),
                   trailing: const Icon(Icons.chevron_right),
@@ -163,9 +219,7 @@ class _PenggunaPageState extends State<PenggunaPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => DetailPenggunaPage(
-                          pengguna: p,
-                        ),
+                        builder: (_) => DetailPenggunaPage(pengguna: p),
                       ),
                     );
                   },
@@ -179,40 +233,21 @@ class _PenggunaPageState extends State<PenggunaPage> {
   }
 }
 
-void main() => runApp(const MyApp());
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Praktikum 4',
-      theme: ThemeData(
-        colorSchemeSeed: Colors.blue,
-        useMaterial3: true,
-      ),
-      home: const PenggunaPage(),
-    );
-  }
-}
-
+// ===== Bagian E: Halaman detail =====
 class DetailPenggunaPage extends StatelessWidget {
   final Pengguna pengguna;
-
-  const DetailPenggunaPage({
-    super.key,
-    required this.pengguna,
-  });
+  const DetailPenggunaPage({super.key, required this.pengguna});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(pengguna.name),
-      ),
+      appBar: AppBar(title: Text(pengguna.name)),
       body: ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.alternate_email),
+            title: Text(pengguna.username),
+          ),
           ListTile(
             leading: const Icon(Icons.email),
             title: Text(pengguna.email),
@@ -226,64 +261,10 @@ class DetailPenggunaPage extends StatelessWidget {
             title: Text(pengguna.website),
           ),
           ListTile(
-            leading: const Icon(Icons.person_2_rounded),
-            title: Text(pengguna.username),
-          ),
-          ListTile(
             leading: const Icon(Icons.location_city),
-            title: Text(pengguna.city),
+            title: Text(pengguna.kota),
           ),
         ],
-      ),
-    );
-  }
-}
-
-Future<String> ambilSalam() async {
-  await Future.delayed(const Duration(seconds: 2));
-  return 'Halo dari masa depan!';
-}
-
-class SalamPage extends StatefulWidget {
-  const SalamPage({super.key});
-
-  @override
-  State<SalamPage> createState() => _SalamPageState();
-}
-
-class _SalamPageState extends State<SalamPage> {
-  late Future<String> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = ambilSalam();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Demo Future'),
-      ),
-      body: Center(
-        child: FutureBuilder<String>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const CircularProgressIndicator();
-            }
-
-            if (snapshot.hasError) {
-              return Text('Error: ${snapshot.error}');
-            }
-
-            return Text(
-              snapshot.data!,
-              style: const TextStyle(fontSize: 24),
-            );
-          },
-        ),
       ),
     );
   }

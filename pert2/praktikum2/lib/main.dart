@@ -1,94 +1,44 @@
 import 'package:flutter/material.dart';
 
+void main() => runApp(const MyApp());
+
+// Model data (Bagian B + Latihan 2: properti deskripsi)
 class Makanan {
   final String nama;
   final int harga;
   final String deskripsi;
-
   const Makanan(this.nama, this.harga, this.deskripsi);
 }
 
-  String formatRupiah(int harga){
-  return harga.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => '.',
-      );
-  }
-
+// Latihan 1: 3 menu tambahan
 const daftarMenu = [
-  Makanan('Nasi Goreng', 15000, 'Nasi Goreng dengan Aroma harum dan Rasa yang Khas'),
-  Makanan('Mie Ayam', 12000, 'Mie Ayam Khas Banyumas yang WUENAK PWOL!'),
-  Makanan('Es Teh', 4000, 'Es Teh Menyegarkan'),
-  Makanan('Ayam Bakar', 20000, 'Ayam Bakar dengan Bumbu Khas dan So Smokyyy'),
-  Makanan('Ayam Bakar Madu', 18000, 'Ayam Bakar Lezat dengan Bumbu Madu yang Manis:3'),
-  Makanan('Aneka Jus', 15000, 'Aneka Jus Sehat dan Menyegarkan'),
-  Makanan('Bakso', 16000, 'Bakso Daging yang Menggugah Selera'),
+  Makanan(
+    'Nasi Goreng',
+    15000,
+    'Nasi goreng dengan telur, ayam suwir, dan kerupuk.',
+  ),
+  Makanan('Mie Ayam', 12000, 'Mie kenyal dengan topping ayam kecap dan sawi.'),
+  Makanan('Es Teh', 4000, 'Teh manis dingin yang menyegarkan.'),
+  Makanan(
+    'Ayam Bakar',
+    20000,
+    'Ayam bakar bumbu kecap disajikan dengan sambal.',
+  ),
+  Makanan('Sate Ayam', 18000, 'Sepuluh tusuk sate ayam dengan bumbu kacang.'),
+  Makanan('Bakso', 14000, 'Bakso sapi dengan kuah kaldu gurih.'),
+  Makanan('Jus Alpukat', 10000, 'Jus alpukat segar dengan susu cokelat.'),
 ];
 
-class MenuPage extends StatelessWidget {
-  const MenuPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Menu')),
-      body: ListView.builder(
-        itemCount: daftarMenu.length,
-        itemBuilder: (context, index) {
-          final item = daftarMenu[index];
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: Color(0xFFEFA7BE), borderRadius: BorderRadius.circular(20)),
-            child: ListTile(
-              leading: const Icon(Icons.restaurant),
-              title: Text(item.nama),
-              subtitle: Text('Rp ${formatRupiah(item.harga)}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => DetailPage(makanan: item)),
-                );
-              },
-            ),
-          );
-        },
-      ),
-    );
+// Latihan 4: format ribuan buatan sendiri (15000 -> 15.000)
+String formatRibuan(int angka) {
+  final teks = angka.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < teks.length; i++) {
+    if (i > 0 && (teks.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(teks[i]);
   }
+  return buffer.toString();
 }
-
-class DetailPage extends StatelessWidget {
-  final Makanan makanan;
-
-  const DetailPage({super.key, required this.makanan});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(makanan.nama)),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.restaurant_menu, size: 80),
-            const SizedBox(height: 16),
-            Text(makanan.nama, style: const TextStyle(fontSize: 24)),
-            Text('Rp ${formatRupiah(makanan.harga)}'),
-            Text(makanan.deskripsi, style: const TextStyle(fontSize: 15)),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Kembali'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -103,6 +53,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
+// Bagian A: Layout Kartu Profil
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -130,15 +81,107 @@ class ProfilePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
                     Text(
-                      'Hanum Hawa Khumaira Awisno',
+                      'Jefry',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text('20240801099'),
+                    Text('Kode Dosen: 8126'),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Bagian B: ListView.builder
+class MenuPage extends StatelessWidget {
+  const MenuPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Daftar Menu'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person),
+            tooltip: 'Profil',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfilePage()),
+            ),
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        itemCount: daftarMenu.length,
+        itemBuilder: (context, index) {
+          final item = daftarMenu[index];
+          // Latihan 3: Container berwarna dengan sudut membulat menggantikan Card
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            // Material transparan agar efek sentuh ListTile tetap terlihat di atas
+            // warna Container (tanpa ini Flutter memunculkan assertion di mode debug)
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                leading: const Icon(Icons.restaurant),
+                title: Text(item.nama),
+                subtitle: Text('Rp ${formatRibuan(item.harga)}'),
+                trailing: const Icon(Icons.chevron_right),
+                // Bagian C: navigasi ke halaman detail
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DetailPage(makanan: item),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// Bagian C: halaman detail menerima data lewat constructor
+class DetailPage extends StatelessWidget {
+  final Makanan makanan;
+  const DetailPage({super.key, required this.makanan});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(makanan.nama)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.restaurant_menu, size: 80),
+              const SizedBox(height: 16),
+              Text(makanan.nama, style: const TextStyle(fontSize: 24)),
+              Text('Rp ${formatRibuan(makanan.harga)}'),
+              const SizedBox(height: 8),
+              Text(makanan.deskripsi, textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Kembali'),
               ),
             ],
           ),

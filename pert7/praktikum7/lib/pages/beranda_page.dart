@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../data/db_helper.dart';
 import '../models/kegiatan.dart';
+import '../state/pengaturan.dart';
+import '../utils/format.dart';
+import '../widgets/kegiatan_tile.dart';
+import '../widgets/ringkasan_card.dart';
+
+class DataHari {
+  final List<Kegiatan> daftar;
+  final Ringkasan ringkasan;
+  const DataHari(this.daftar, this.ringkasan);
+}
 
 class BerandaPage extends StatefulWidget {
   const BerandaPage({super.key});
@@ -11,130 +21,112 @@ class BerandaPage extends StatefulWidget {
 }
 
 class _BerandaPageState extends State<BerandaPage> {
-  late Future<List<Kegiatan>> _future;
+  late Future<DataHari> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _ambilData();
-    versiData.addListener(_muatUlang);
+    _future = _ambil();
+    versiData.addListener(_muat);
   }
 
   @override
   void dispose() {
-    versiData.removeListener(_muatUlang);
+    versiData.removeListener(_muat);
     super.dispose();
   }
 
-  Future<List<Kegiatan>> _ambilData() {
-    final sekarang = DateTime.now();
-
-    final tanggal =
-        '${sekarang.year.toString().padLeft(4, '0')}-'
-        '${sekarang.month.toString().padLeft(2, '0')}-'
-        '${sekarang.day.toString().padLeft(2, '0')}';
-
-    return DbHelper.pada(tanggal);
+  Future<DataHari> _ambil() async {
+    final tanggal = fmtTanggal(DateTime.now());
+    final daftar = await DbHelper.pada(tanggal);
+    final ringkasan = await DbHelper.ringkasan(tanggal);
+    return DataHari(daftar, ringkasan);
   }
 
-  void _muatUlang() {
+  void _muat() {
     setState(() {
-      _future = _ambilData();
+      _future = _ambil();
     });
+  }
+
+  Future<void> _hapus(Kegiatan k) async {
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus kegiatan?'),
+        content: Text('"${k.judul}" akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ya == true) await DbHelper.hapus(k.id!);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hari Ini'),
-      ),
-      body: FutureBuilder<List<Kegiatan>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
+    return FutureBuilder<DataHari>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('Galat: ${snapshot.error}'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final data = snapshot.data!;
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Terjadi kesalahan: ${snapshot.error}'),
-            );
-          }
-
-          final data = snapshot.data ?? [];
-
-          if (data.isEmpty) {
-            return const Center(
-              child: Text('Belum ada kegiatan hari ini'),
-            );
-          }
-
-          return ListView.builder(
-            itemCount: data.length,
-            itemBuilder: (context, index) {
-              final kegiatan = data[index];
-
-              return ListTile(
-                leading: Checkbox(
-                  value: kegiatan.selesai,
-                  onChanged: (nilai) async {
-                    if (nilai == null) return;
-
-                    await DbHelper.ubah(
-                      Kegiatan(
-                        id: kegiatan.id,
-                        judul: kegiatan.judul,
-                        tanggal: kegiatan.tanggal,
-                        selesai: nilai,
-                        tipe: kegiatan.tipe,
-                        nominal: kegiatan.nominal,
-                        kategori: kegiatan.kategori,
-                      ),
-                    );
-                  },
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                tampilTanggal(DateTime.now()),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: targetHarian,
+              builder: (context, target, _) {
+                return RingkasanCard(
+                  judul: 'Ringkasan hari ini',
+                  ringkasan: data.ringkasan,
+                  target: target,
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            if (data.daftar.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(
+                  child: Text(
+                    'Belum ada kegiatan hari ini.\nTekan tombol Kegiatan untuk menambah.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                title: Text(kegiatan.judul),
-                subtitle: Text(kegiatan.tipe.name),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete),
-                  onPressed: () async {
-                    final konfirmasi = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Hapus Kegiatan'),
-                        content: const Text(
-                          'Yakin ingin menghapus kegiatan ini?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Batal'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Hapus'),
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (konfirmasi == true) {
-                      await DbHelper.hapus(kegiatan.id!);
-                    }
+              )
+            else
+              for (final k in data.daftar)
+                KegiatanTile(
+                  kegiatan: k,
+                  onToggle: () => DbHelper.ubah(k.salin(selesai: !k.selesai)),
+                  onEdit: () {
+                    Navigator.pushNamed(context, '/form', arguments: k);
                   },
+                  onHapus: () => _hapus(k),
                 ),
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {},
-        child: const Icon(Icons.add),
-      ),
+          ],
+        );
+      },
     );
   }
 }

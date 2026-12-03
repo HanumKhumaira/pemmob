@@ -1,12 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-void main() => runApp(
-  ChangeNotifierProvider(
-    create: (_) => TugasModel(),
-    child: const MyApp(),
-  ),
-);
+// ===== Bagian D: Model dan state =====
+class Tugas {
+  String judul;
+  bool selesai;
+  Tugas(this.judul, {this.selesai = false});
+}
+
+class TugasModel extends ChangeNotifier {
+  final List<Tugas> _items = [];
+
+  List<Tugas> get items => List.unmodifiable(_items);
+  int get jumlahSelesai => _items.where((t) => t.selesai).length;
+
+  void tambah(String judul) {
+    _items.add(Tugas(judul));
+    notifyListeners();
+  }
+
+  void toggle(int index) {
+    _items[index].selesai = !_items[index].selesai;
+    notifyListeners();
+  }
+
+  void hapus(int index) {
+    _items.removeAt(index);
+    notifyListeners();
+  }
+
+  // Latihan 2: hapus semua tugas yang sudah selesai
+  void hapusSelesai() {
+    _items.removeWhere((t) => t.selesai);
+    notifyListeners();
+  }
+}
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(create: (_) => TugasModel(), child: const MyApp()),
+  );
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -16,11 +50,45 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Praktikum 3',
       theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
-      home: const FormPage(),
+      home: const TugasPage(),
     );
   }
 }
 
+// Drawer untuk membuka halaman Bagian A dan B
+class MenuDrawer extends StatelessWidget {
+  const MenuDrawer({super.key});
+
+  void _buka(BuildContext context, Widget halaman) {
+    Navigator.pop(context);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => halaman));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      child: ListView(
+        children: [
+          const DrawerHeader(
+            child: Text('Praktikum 3', style: TextStyle(fontSize: 24)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.keyboard),
+            title: const Text('A. Input Dasar'),
+            onTap: () => _buka(context, const InputPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.assignment),
+            title: const Text('B. Form Pendaftaran'),
+            onTap: () => _buka(context, const FormPage()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ===== Bagian A: Input Dasar dengan TextField =====
 class InputPage extends StatefulWidget {
   const InputPage({super.key});
 
@@ -69,6 +137,7 @@ class _InputPageState extends State<InputPage> {
   }
 }
 
+// ===== Bagian B: Form dengan Validasi =====
 class FormPage extends StatefulWidget {
   const FormPage({super.key});
 
@@ -80,7 +149,6 @@ class _FormPageState extends State<FormPage> {
   final _formKey = GlobalKey<FormState>();
   final _nama = TextEditingController();
   final _email = TextEditingController();
-
   String? _jurusan;
   bool _setuju = false;
 
@@ -94,7 +162,6 @@ class _FormPageState extends State<FormPage> {
   void _kirim() {
     if (_formKey.currentState!.validate()) {
       final jurusan = _jurusan ?? '-';
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Terdaftar: ${_nama.text} ($jurusan)')),
       );
@@ -117,7 +184,7 @@ class _FormPageState extends State<FormPage> {
                 border: OutlineInputBorder(),
               ),
               validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+                  (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -128,9 +195,7 @@ class _FormPageState extends State<FormPage> {
                 border: OutlineInputBorder(),
               ),
               validator: (v) {
-                if (v == null || !v.contains('@')) {
-                  return 'Email tidak valid';
-                }
+                if (v == null || !v.contains('@')) return 'Email tidak valid';
                 return null;
               },
             ),
@@ -168,41 +233,7 @@ class _FormPageState extends State<FormPage> {
   }
 }
 
-class Tugas {
-  String judul;
-  bool selesai;
-
-  Tugas(this.judul, {this.selesai = false});
-}
-
-class TugasModel extends ChangeNotifier {
-  final List<Tugas> _items = [];
-
-  List<Tugas> get items => List.unmodifiable(_items);
-
-  int get jumlahSelesai => _items.where((t) => t.selesai).length;
-
-  void tambah(String judul) {
-    _items.add(Tugas(judul));
-    notifyListeners();
-  }
-
-  void toggle(int index) {
-    _items[index].selesai = !_items[index].selesai;
-    notifyListeners();
-  }
-
-  void hapus(int index) {
-    _items.removeAt(index);
-    notifyListeners();
-  }
-
-  void hapusSelesai() {
-    _items.removeWhere((t) => t.selesai);
-    notifyListeners();
-  }
-}
-
+// ===== Bagian D: Halaman daftar tugas =====
 class TugasPage extends StatelessWidget {
   const TugasPage({super.key});
 
@@ -211,51 +242,51 @@ class TugasPage extends StatelessWidget {
     final model = context.watch<TugasModel>();
 
     return Scaffold(
+      drawer: const MenuDrawer(),
       appBar: AppBar(
         title: Text('Tugas (${model.jumlahSelesai}/${model.items.length})'),
         actions: [
+          // Latihan 2: tombol hapus tugas selesai
           IconButton(
-            icon: const Icon(Icons.delete_sweep),
-            onPressed: () => context.read<TugasModel>().hapusSelesai(),
+            icon: const Icon(Icons.cleaning_services),
+            tooltip: 'Hapus tugas selesai',
+            onPressed: model.jumlahSelesai == 0
+                ? null
+                : () => context.read<TugasModel>().hapusSelesai(),
           ),
         ],
       ),
+      // Latihan 4: teks bila daftar kosong
       body: model.items.isEmpty
           ? const Center(child: Text('Belum ada tugas'))
           : ListView.builder(
-        itemCount: model.items.length,
-        itemBuilder: (context, i) {
-          final t = model.items[i];
-
-          return ListTile(
-            leading: Checkbox(
-              value: t.selesai,
-              onChanged: (_) =>
-                  context.read<TugasModel>().toggle(i),
+              itemCount: model.items.length,
+              itemBuilder: (context, i) {
+                final t = model.items[i];
+                return ListTile(
+                  leading: Checkbox(
+                    value: t.selesai,
+                    onChanged: (_) => context.read<TugasModel>().toggle(i),
+                  ),
+                  title: Text(
+                    t.judul,
+                    style: TextStyle(
+                      decoration: t.selesai ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () => context.read<TugasModel>().hapus(i),
+                  ),
+                );
+              },
             ),
-            title: Text(
-              t.judul,
-              style: TextStyle(
-                decoration:
-                t.selesai ? TextDecoration.lineThrough : null,
-              ),
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: () =>
-                  context.read<TugasModel>().hapus(i),
-            ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final hasil = await Navigator.push(
-              context, MaterialPageRoute(builder: (_) => const TambahPage()));
-          if (hasil == true) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Tugas Ditambahkan')));
-          }
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const TambahPage()),
+          );
         },
         child: const Icon(Icons.add),
       ),
@@ -263,6 +294,7 @@ class TugasPage extends StatelessWidget {
   }
 }
 
+// ===== Bagian D: Halaman tambah tugas =====
 class TambahPage extends StatefulWidget {
   const TambahPage({super.key});
 
@@ -281,15 +313,13 @@ class _TambahPageState extends State<TambahPage> {
   }
 
   void _simpan() {
+    // Latihan 1: validasi lewat Form
     if (!_formKey.currentState!.validate()) return;
-
-    final judul = _controller.text.trim();
-
-    if (judul.isEmpty) return;
-
-    context.read<TugasModel>().tambah(judul);
-
-    Navigator.pop(context, true);
+    context.read<TugasModel>().tambah(_controller.text.trim());
+    // Latihan 3: SnackBar setelah disimpan
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Tugas ditambahkan')));
+    Navigator.pop(context);
   }
 
   @override
@@ -309,18 +339,13 @@ class _TambahPageState extends State<TambahPage> {
                   labelText: 'Judul tugas',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().length < 3) {
-                    return 'Minimal 3 Karakter!';
-                  }
-                  return null;
-                },
+                validator: (v) => (v == null || v.trim().length < 3)
+                    ? 'Judul minimal 3 karakter'
+                    : null,
+                onFieldSubmitted: (_) => _simpan(),
               ),
               const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: _simpan,
-                child: const Text('Simpan'),
-              ),
+              ElevatedButton(onPressed: _simpan, child: const Text('Simpan')),
             ],
           ),
         ),

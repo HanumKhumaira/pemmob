@@ -1,23 +1,42 @@
 import 'package:flutter/material.dart';
 
+void main() => runApp(const MyApp());
+
 class Kontak {
   final String nama;
-  final String nomor_telp;
+  final String telepon;
   final String email;
+  const Kontak(this.nama, this.telepon, this.email);
 
-  const Kontak (this.nama, this.nomor_telp, this.email);
+  String get inisial => nama[0].toUpperCase();
 }
+
 const daftarKontak = [
-  Kontak('Hanny', '089516782788', 'hannyhafsah@gmail.com'),
-  Kontak('Aira', '089636389650', 'hhhhumairaawisno@gmail.com'),
-  Kontak('Birthgiver', '089508480025', 'mymom@gmail.com'),
-  Kontak('Bapak', '089508172699', 'mypa@gmail.com'),
-  Kontak('Qiya', '081346829983', 'hannahaqiya@gmail.com'),
-  Kontak('Galuh', '081383340095', 'galuhekthayohana@gmail.com'),
+  Kontak('Andi Pratama', '0812-1111-2222', 'andi@example.com'),
+  Kontak('Budi Santoso', '0813-3333-4444', 'budi@example.com'),
+  Kontak('Citra Lestari', '0814-5555-6666', 'citra@example.com'),
+  Kontak('Dewi Anggraini', '0815-7777-8888', 'dewi@example.com'),
+  Kontak('Eko Saputra', '0816-9999-0000', 'eko@example.com'),
+  Kontak('Fitri Handayani', '0817-1212-3434', 'fitri@example.com'),
+  Kontak('Gilang Ramadhan', '0818-5656-7878', 'gilang@example.com'),
 ];
 
-class MenuPage extends StatelessWidget {
-  const MenuPage({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Daftar Kontak',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      home: const KontakPage(),
+    );
+  }
+}
+
+class KontakPage extends StatelessWidget {
+  const KontakPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -26,25 +45,20 @@ class MenuPage extends StatelessWidget {
       body: ListView.builder(
         itemCount: daftarKontak.length,
         itemBuilder: (context, index) {
-          final item = daftarKontak[index];
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: Color(0xFFEFA7BE),
-                borderRadius: BorderRadius.circular(20)),
-            child: ListTile(
-              leading: CircleAvatar(
-                child: Text (item.nama[0].toUpperCase(),
+          final kontak = daftarKontak[index];
+          return ListTile(
+            leading: CircleAvatar(child: Text(kontak.inisial)),
+            title: Text(kontak.nama),
+            subtitle: Text(kontak.telepon),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailKontakPage(kontak: kontak),
                 ),
-              ),
-              title: Text(item.nama),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => DetailPage(kontak: item)),
-                );
-              },
-            ),
+              );
+            },
           );
         },
       ),
@@ -52,49 +66,54 @@ class MenuPage extends StatelessWidget {
   }
 }
 
-class DetailPage extends StatelessWidget {
+class DetailKontakPage extends StatelessWidget {
   final Kontak kontak;
-
-  const DetailPage({super.key, required this.kontak});
+  const DetailKontakPage({super.key, required this.kontak});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(kontak.nama)),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.account_circle, size: 80, color: Colors.lightBlueAccent,),
-            const SizedBox(height: 16),
-            Text(kontak.nama, style: const TextStyle(fontSize: 24)),
-            Text(kontak.nomor_telp, style: const TextStyle(fontSize: 15)),
-            Text(kontak.email, style: const TextStyle(fontSize: 15)),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Kembali'),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Center(
+            child: CircleAvatar(
+              radius: 48,
+              child: Text(kontak.inisial, style: const TextStyle(fontSize: 40)),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Text(
+              kontak.nama,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ListTile(
+            leading: const Icon(Icons.person),
+            title: const Text('Nama'),
+            subtitle: Text(kontak.nama),
+          ),
+          ListTile(
+            leading: const Icon(Icons.phone),
+            title: const Text('Telepon'),
+            subtitle: Text(kontak.telepon),
+          ),
+          ListTile(
+            leading: const Icon(Icons.email),
+            title: const Text('Email'),
+            subtitle: Text(kontak.email),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Kembali'),
+          ),
+        ],
       ),
     );
   }
 }
-
-void main() => runApp(const MyApp());
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Praktikum 2',
-      theme: ThemeData(colorSchemeSeed: Colors.blue, useMaterial3: true),
-      home: const MenuPage(),
-    );
-  }
-}
-
-

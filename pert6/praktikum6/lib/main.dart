@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// ===== Bagian A: Tema terang/gelap dan warna tema =====
 final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 final seedColor = ValueNotifier<Color>(Colors.indigo);
 
@@ -21,20 +21,30 @@ ThemeData buatTema(Color seed, Brightness brightness) {
   );
 }
 
+// Latihan 1: simpan dan muat tema dengan shared_preferences
+Future<void> muatTema() async {
+  final prefs = await SharedPreferences.getInstance();
+  themeMode.value = (prefs.getBool('gelap') ?? false)
+      ? ThemeMode.dark
+      : ThemeMode.light;
+  final indeks = prefs.getInt('warna') ?? 0;
+  if (indeks >= 0 && indeks < pilihanWarna.length) {
+    seedColor.value = pilihanWarna[indeks];
+  }
+}
+
+Future<void> simpanTema() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('gelap', themeMode.value == ThemeMode.dark);
+  await prefs.setInt(
+    'warna',
+    pilihanWarna.indexOf(seedColor.value as MaterialColor),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('isDarkMode') ?? false;
-  final warnaIndex = prefs.getInt('warnaTema') ?? 0;
-
-  themeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
-  seedColor.value = pilihanWarna[
-  warnaIndex >= 0 && warnaIndex < pilihanWarna.length
-      ? warnaIndex
-      : 0
-  ];
-
+  await muatTema();
   runApp(const MyApp());
 }
 
@@ -52,77 +62,27 @@ class MyApp extends StatelessWidget {
           theme: buatTema(seedColor.value, Brightness.light),
           darkTheme: buatTema(seedColor.value, Brightness.dark),
           themeMode: themeMode.value,
-          routes: {
-            '/': (_) => const ShellPage(),
-          },
+          // Bagian B dan D: named routes
+          initialRoute: '/',
+          routes: {'/': (_) => const ShellPage()},
           onGenerateRoute: (settings) {
             if (settings.name == '/detail') {
-              final item = settings.arguments;
-
-              if (item is! Item) {
-                return MaterialPageRoute<void>(
-                  settings: settings,
-                  builder: (_) => const Scaffold(
-                    body: Center(
-                      child: Text('Data detail tidak valid'),
-                    ),
-                  ),
-                );
-              }
-
-              return PageRouteBuilder<void>(
+              final item = settings.arguments as Item;
+              // Latihan 3: transisi fade dengan PageRouteBuilder
+              return PageRouteBuilder(
                 settings: settings,
-                pageBuilder: (context, animation, secondaryAnimation) {
-                  return DetailPage(item: item);
-                },
-                transitionsBuilder: (
-                    context,
-                    animation,
-                    secondaryAnimation,
-                    child,
-                    ) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
-                transitionDuration: const Duration(milliseconds: 500),
+                pageBuilder: (_, _, _) => DetailPage(item: item),
+                transitionsBuilder: (_, animation, _, child) =>
+                    FadeTransition(opacity: animation, child: child),
               );
             }
-
             return null;
           },
-          onUnknownRoute: (settings) {
-            return MaterialPageRoute<void>(
-              settings: settings,
-              builder: (context) => Scaffold(
-                appBar: AppBar(
-                  title: const Text('404'),
-                ),
-                body: const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        size: 80,
-                        color: Colors.red,
-                      ),
-                      SizedBox(height: 16),
-                      Text(
-                        '404 - Halaman tidak ditemukan',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+          // Latihan 4: halaman 404
+          onUnknownRoute: (settings) => MaterialPageRoute(
+            builder: (_) => const TidakDitemukanPage(),
+            settings: settings,
+          ),
         );
       },
     );
@@ -143,45 +103,36 @@ class PengaturanTab extends StatelessWidget {
             SwitchListTile(
               title: const Text('Mode gelap'),
               value: themeMode.value == ThemeMode.dark,
-              onChanged: (value) async {
-                themeMode.value =
-                value ? ThemeMode.dark : ThemeMode.light;
-
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('isDarkMode', value);
+              onChanged: (v) {
+                themeMode.value = v ? ThemeMode.dark : ThemeMode.light;
+                simpanTema();
               },
             ),
             const SizedBox(height: 8),
-            Text(
-              'Warna tema',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('Warna tema', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 12,
               children: [
-                for (final color in pilihanWarna)
+                for (final c in pilihanWarna)
                   GestureDetector(
-                    onTap: () async {
-                      seedColor.value = color;
-
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setInt(
-                        'warnaTema',
-                        pilihanWarna.indexOf(color),
-                      );
+                    onTap: () {
+                      seedColor.value = c;
+                      simpanTema();
                     },
                     child: CircleAvatar(
-                      backgroundColor: color,
-                      child: seedColor.value == color
-                          ? const Icon(
-                        Icons.check,
-                        color: Colors.white,
-                      )
+                      backgroundColor: c,
+                      child: seedColor.value == c
+                          ? const Icon(Icons.check, color: Colors.white)
                           : null,
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton(
+              onPressed: () => Navigator.pushNamed(context, '/tidak-ada'),
+              child: const Text('Coba rute tidak dikenal (404)'),
             ),
           ],
         );
@@ -190,11 +141,11 @@ class PengaturanTab extends StatelessWidget {
   }
 }
 
+// ===== Bagian B: Named routes, argumen, dan Hero =====
 class Item {
   final String nama;
   final IconData ikon;
   final Color warna;
-
   const Item(this.nama, this.ikon, this.warna);
 }
 
@@ -210,52 +161,36 @@ class BerandaTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pushNamed(context, '/halaman-tidak-ada');
-          },
-          child: const Text('Tes Halaman 404'),
-        ),
-        const SizedBox(height: 12),
-        for (final item in daftarItem)
-          ListTile(
-            leading: Hero(
-              tag: 'ikon-${item.nama}',
-              child: CircleAvatar(
-                backgroundColor: item.warna,
-                child: Icon(
-                  item.ikon,
-                  color: Colors.white,
-                ),
-              ),
+    return ListView.builder(
+      itemCount: daftarItem.length,
+      itemBuilder: (context, i) {
+        final item = daftarItem[i];
+        return ListTile(
+          leading: Hero(
+            tag: 'ikon-${item.nama}',
+            child: CircleAvatar(
+              backgroundColor: item.warna,
+              child: Icon(item.ikon, color: Colors.white),
             ),
-            title: Text(item.nama),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.pushNamed(
-                context,
-                '/detail',
-                arguments: item,
-              );
-            },
           ),
-      ],
+          title: Text(item.nama),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            Navigator.pushNamed(context, '/detail', arguments: item);
+          },
+        );
+      },
     );
   }
 }
 
 class DetailPage extends StatelessWidget {
   final Item item;
-
   const DetailPage({super.key, required this.item});
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(title: Text(item.nama)),
       body: Center(
@@ -267,22 +202,12 @@ class DetailPage extends StatelessWidget {
               child: CircleAvatar(
                 radius: 64,
                 backgroundColor: item.warna,
-                child: Icon(
-                  item.ikon,
-                  size: 64,
-                  color: Colors.white,
-                ),
+                child: Icon(item.ikon, size: 64, color: Colors.white),
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              item.nama,
-              style: tema.textTheme.headlineMedium,
-            ),
-            Text(
-              'Detail untuk ${item.nama}',
-              style: tema.textTheme.bodyMedium,
-            ),
+            Text(item.nama, style: tema.textTheme.headlineMedium),
+            Text('Detail untuk ${item.nama}', style: tema.textTheme.bodyMedium),
           ],
         ),
       ),
@@ -290,6 +215,25 @@ class DetailPage extends StatelessWidget {
   }
 }
 
+// Latihan 4: halaman untuk rute yang tidak dikenal
+class TidakDitemukanPage extends StatelessWidget {
+  const TidakDitemukanPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('404')),
+      body: Center(
+        child: Text(
+          '404 - Halaman tidak ditemukan',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+      ),
+    );
+  }
+}
+
+// ===== Bagian C: Animasi =====
 class AnimasiTab extends StatefulWidget {
   const AnimasiTab({super.key});
 
@@ -299,175 +243,115 @@ class AnimasiTab extends StatefulWidget {
 
 class _AnimasiTabState extends State<AnimasiTab>
     with SingleTickerProviderStateMixin {
-  double ukuran = 100;
-  bool tampil = true;
-  bool diperbesar = false;
-  bool tampilKartu = true;
-
-  late final AnimationController controller;
-  late final Animation<double> animasi;
+  bool _besar = false;
+  int _hitung = 0;
+  bool _tampil = true; // Latihan 5
+  late final AnimationController _putar;
 
   @override
   void initState() {
     super.initState();
-
-    controller = AnimationController(
+    _putar = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
-    );
-
-    animasi = Tween<double>(
-      begin: 0,
-      end: 300,
-    ).animate(controller);
+    )..repeat();
   }
 
   @override
   void dispose() {
-    controller.dispose();
+    _putar.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final warna = tema.colorScheme;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          'AnimatedContainer',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
+        Text('1. AnimatedContainer', style: tema.textTheme.titleMedium),
+        const SizedBox(height: 8),
         Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 500),
             curve: Curves.easeInOut,
-            width: ukuran,
-            height: ukuran,
+            width: _besar ? 200 : 100,
+            height: 100,
             decoration: BoxDecoration(
-              color: diperbesar ? Colors.deepOrange : Colors.indigo,
-              borderRadius: BorderRadius.circular(diperbesar ? 80 : 12),
+              color: _besar ? warna.primary : warna.tertiary,
+              borderRadius: BorderRadius.circular(_besar ? 50 : 8),
             ),
           ),
         ),
-        ElevatedButton(
-          onPressed: () {
-            setState(() {
-              diperbesar = !diperbesar;
-              ukuran = diperbesar ? 180 : 100;
-            });
-          },
-          child: const Text('Ubah Ukuran'),
+        TextButton(
+          onPressed: () => setState(() => _besar = !_besar),
+          child: const Text('Ubah bentuk'),
         ),
-        const Divider(height: 32),
-        Text(
-          'AnimatedSwitcher',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
+        const Divider(),
+        Text('2. AnimatedSwitcher', style: tema.textTheme.titleMedium),
         Center(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 500),
-            child: Icon(
-              tampil ? Icons.favorite : Icons.star,
-              key: ValueKey(tampil),
-              size: 80,
-              color: tampil ? Colors.pink : Colors.amber,
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, anim) {
+              return ScaleTransition(scale: anim, child: child);
+            },
+            child: Text(
+              '$_hitung',
+              key: ValueKey(_hitung),
+              style: tema.textTheme.displayMedium,
             ),
           ),
         ),
-        ElevatedButton(
+        TextButton(
+          onPressed: () => setState(() => _hitung++),
+          child: const Text('Tambah'),
+        ),
+        const Divider(),
+        Text('3. AnimationController', style: tema.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Center(
+          child: RotationTransition(
+            turns: _putar,
+            child: Icon(Icons.settings, size: 64, color: warna.primary),
+          ),
+        ),
+        TextButton(
           onPressed: () {
-            setState(() {
-              tampil = !tampil;
-            });
+            if (_putar.isAnimating) {
+              _putar.stop();
+            } else {
+              _putar.repeat();
+            }
+            setState(() {});
           },
-          child: const Text('Ganti Ikon'),
+          child: Text(_putar.isAnimating ? 'Berhenti' : 'Putar'),
         ),
-        const Divider(height: 32),
-        Text(
-          'AnimationController',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        AnimatedBuilder(
-          animation: animasi,
-          builder: (context, child) {
-            return Transform.translate(
-              offset: Offset(animasi.value, 0),
-              child: const Icon(
-                Icons.flutter_dash,
-                size: 48,
-                color: Colors.blue,
-              ),
-            );
-          },
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            ElevatedButton(
-              onPressed: () => controller.forward(from: 0),
-              child: const Text('Mulai'),
-            ),
-            ElevatedButton(
-              onPressed: () => controller.reverse(),
-              child: const Text('Balik'),
-            ),
-            ElevatedButton(
-              onPressed: () => controller.stop(),
-              child: const Text('Stop'),
-            ),
-          ],
-        ),
-        const Divider(height: 32),
-        Text(
-          'AnimatedOpacity',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
+        const Divider(),
+        // Latihan 5: AnimatedOpacity
+        Text('4. AnimatedOpacity', style: tema.textTheme.titleMedium),
+        const SizedBox(height: 8),
         AnimatedOpacity(
-          opacity: tampilKartu ? 1.0 : 0.0,
+          opacity: _tampil ? 1 : 0,
           duration: const Duration(milliseconds: 500),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome,
-                      size: 48,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Kartu Animasi',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const Text('Efek fade in dan fade out'),
-                  ],
-                ),
-              ),
+          child: const Card(
+            child: ListTile(
+              leading: Icon(Icons.visibility),
+              title: Text('Kartu ini bisa memudar'),
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        ElevatedButton(
-          onPressed: () {
-            setState(() {
-              tampilKartu = !tampilKartu;
-            });
-          },
-          child: Text(
-            tampilKartu
-                ? 'Sembunyikan Kartu'
-                : 'Tampilkan Kartu',
-          ),
+        TextButton(
+          onPressed: () => setState(() => _tampil = !_tampil),
+          child: Text(_tampil ? 'Sembunyikan' : 'Tampilkan'),
         ),
       ],
     );
   }
 }
 
+// ===== Bagian D: Navigasi tab bawah =====
 class ShellPage extends StatefulWidget {
   const ShellPage({super.key});
 
@@ -478,93 +362,43 @@ class ShellPage extends StatefulWidget {
 class _ShellPageState extends State<ShellPage> {
   int _index = 0;
 
-  static const List<Widget> _halaman = [
-    BerandaTab(),
-    AnimasiTab(),
-    PengaturanTab(),
-  ];
-
-  static const List<String> _judul = [
-    'Beranda',
-    'Animasi',
-    'Pengaturan',
-  ];
+  static const _halaman = [BerandaTab(), AnimasiTab(), PengaturanTab()];
+  static const _judul = ['Beranda', 'Animasi', 'Pengaturan'];
+  static const _ikon = [Icons.home, Icons.animation, Icons.settings];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_judul[_index]),
-      ),
+      appBar: AppBar(title: Text(_judul[_index])),
+      // Latihan 2: Drawer untuk berpindah tab
       drawer: Drawer(
         child: ListView(
-          padding: EdgeInsets.zero,
           children: [
-            DrawerHeader(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
+            const DrawerHeader(child: Text('Praktikum 6')),
+            for (var i = 0; i < _judul.length; i++)
+              ListTile(
+                leading: Icon(_ikon[i]),
+                title: Text(_judul[i]),
+                selected: i == _index,
+                onTap: () {
+                  setState(() => _index = i);
+                  Navigator.pop(context);
+                },
               ),
-              child: const Align(
-                alignment: Alignment.bottomLeft,
-                child: Text(
-                  'Menu Praktikum 6',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.home),
-              title: const Text('Beranda'),
-              selected: _index == 0,
-              onTap: () {
-                setState(() => _index = 0);
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.animation),
-              title: const Text('Animasi'),
-              selected: _index == 1,
-              onTap: () {
-                setState(() => _index = 1);
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Pengaturan'),
-              selected: _index == 2,
-              onTap: () {
-                setState(() => _index = 2);
-                Navigator.pop(context);
-              },
-            ),
           ],
         ),
       ),
-      body: IndexedStack(
-        index: _index,
-        children: _halaman,
-      ),
+      body: IndexedStack(index: _index, children: _halaman),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) {
-          setState(() => _index = i);
-        },
+        onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Beranda',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.animation),
-            label: 'Animasi',
-          ),
+          NavigationDestination(icon: Icon(Icons.animation), label: 'Animasi'),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),

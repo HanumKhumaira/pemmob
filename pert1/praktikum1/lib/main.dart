@@ -11,69 +11,103 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Praktikum 1',
-      home: const  CounterPage(),
-      // Scaffold(
-      //   appBar: AppBar(title: const Text('Hello Flutter')),body: Center(
-      //   child: Column(
-      //     mainAxisAlignment: MainAxisAlignment.center,
-      //     children: const [
-      //       Icon(Icons.flutter_dash, size: 80, color: Color(0xFFEFA7BE)),
-      //       SizedBox(height: 16),
-      //       Text('Halo, nama saya Khumaira!', style: TextStyle(fontSize: 24)),
-      //       Text('NIM: 20240801099'),
-      //     ],
-      //   ),
-      // ),
-      //
-      // ),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueAccent),
+        useMaterial3: true,
+      ),
+      home: const MyHomePage(),
     );
   }
 }
 
-class CounterPage extends StatefulWidget {
-  const CounterPage({super.key});
+class MyHomePage extends StatefulWidget {
+  const MyHomePage({super.key});
 
   @override
-  State<CounterPage> createState() => _CounterPageState();
+  State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _CounterPageState extends State<CounterPage> {
+class _MyHomePageState extends State<MyHomePage> {
   int _count = 0;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Counter Saya')),
-      body: Center(
-        child: Text('$_count', style: const TextStyle(fontSize: 48,
-        color: Colors.white
+      appBar: AppBar(
+        title: const Text('Praktikum 1'),
+        // Latihan 1: warna AppBar
+        backgroundColor: Colors.blueAccent,
+        foregroundColor: Colors.white,
       ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.flutter_dash,
+              size: 80,
+              color: Colors.red,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Halo, nama saya Jefry!',
+              // Latihan 1: warna teks
+              style: TextStyle(fontSize: 24, color: Colors.indigo),
+            ),
+            const Text('Kode Dosen: 8126'),
+            const SizedBox(height: 48),
+            Text(
+              '$_count',
+              style: const TextStyle(fontSize: 48),
+            ),
+          ],
         ),
       ),
-      backgroundColor: Color(0xFFEFA7BE),
-      floatingActionButton: Row (
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          FloatingActionButton(
-            onPressed: () => setState(() => _count++),
-            child: const Icon(Icons.add),
-          ),
 
+      // Tombol Counter
+      floatingActionButton: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          // Tombol Kurangi
           FloatingActionButton(
+            heroTag: 'kurang',
             onPressed: () {
-    if (_count > 0 ) {
-    setState (() => _count--);
-    }
-    },
+              setState(() {
+                if (_count > 0) {
+                  _count--;
+                }
+              });
+            },
+            backgroundColor: Colors.red,
             child: const Icon(Icons.remove),
           ),
 
+          // Tombol Reset
           FloatingActionButton(
-            onPressed: () => setState(() => _count=0),
+            heroTag: 'reset',
+            onPressed: () {
+              setState(() {
+                _count = 0;
+              });
+            },
+            backgroundColor: Colors.orange,
             child: const Icon(Icons.refresh),
           ),
+
+          // Tombol Tambah
+          FloatingActionButton(
+            heroTag: 'tambah',
+            onPressed: () {
+              setState(() {
+                _count++;
+              });
+            },
+            backgroundColor: Colors.green,
+            child: const Icon(Icons.add),
+          ),
         ],
-      )
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'pages/beranda_page.dart';
 import 'pages/kegiatan_page.dart';
